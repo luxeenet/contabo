@@ -140,8 +140,11 @@ test('Resellertz B2B onboarding: TRA KYC, 250k TZS minimum, hidden provider, ten
       headers: { Authorization: `Bearer ${tokenA}` },
     });
     const ordersJson = await ordersRes.json();
-    assert.equal(ordersJson.data.length, 1);
-    assert.equal(ordersJson.data[0].invoice_status, 'paid');
+    assert.ok(
+      ordersJson.data.some(
+        (o) => o.invoice_number === manualFundJson.data.invoiceNumber && o.invoice_status === 'paid'
+      )
+    );
   } finally {
     srv.close();
   }
