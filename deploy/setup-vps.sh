@@ -118,6 +118,11 @@ systemctl daemon-reload
 systemctl enable --now resellertz-api
 
 echo "==> [7/7] Configuring Nginx & Let's Encrypt SSL for ${DOMAIN}..."
+# Stop Apache2 if pre-installed on the VPS image so port 80/443 are free for Nginx
+if systemctl is-active --quiet apache2 2>/dev/null; then
+  systemctl disable --now apache2
+fi
+
 cat > "/etc/nginx/sites-available/${DOMAIN}" <<EOF
 server {
     listen 80;
@@ -146,8 +151,12 @@ EOF
 ln -sf "/etc/nginx/sites-available/${DOMAIN}" "/etc/nginx/sites-enabled/${DOMAIN}"
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
-systemctl enable --now nginx
-systemctl restart nginx
+if ! systemctl enable --now nginx || ! systemctl restart nginx; then
+  echo "ERROR: Nginx failed to start. Port 80/443 listeners:"
+  ss -tulpn | grep -E ':80|:443' || true
+  journalctl -xeu nginx.service -n 20 --no-pager || true
+  exit 1
+fi
 
 # Firewall
 ufw allow OpenSSH
