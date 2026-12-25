@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Montserrat', 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Manrope', 'Montserrat', 'Segoe UI', sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature Tanzanian-inspired diagonal black & gold accent stripe */
+.tz-diagonal-ribbon {
+  background: linear-gradient(
+    115deg,
+    #1EB53A 0%,
+    #1EB53A 38%,
+    #FCD116 38%,
+    #FCD116 42%,
+    #000000 42%,
+    #000000 58%,
+    #FCD116 58%,
+    #FCD116 62%,
+    #00A3DD 62%,
+    #00A3DD 100%
+  );
+}
