@@ -47,20 +47,38 @@ export function generateWhiteLabelInvoicePdf(data: WhiteLabelInvoiceData): void 
   doc.setFillColor(0, 163, 221); // #00A3DD
   doc.rect(pageWidth * 0.58, 114, pageWidth * 0.42, 5, 'F');
 
-  // Brand Emblem
+  // Vector Isometric Cube Logo Mark (matches ResellertzLogo)
+  // Top face (#1EB53A)
   doc.setFillColor(pr, pg, pb);
-  doc.roundedRect(margin, 32, 34, 34, 6, 6, 'F');
+  doc.triangle(margin + 17, 31, margin + 32, 39.5, margin + 17, 48, 'F');
+  doc.triangle(margin + 17, 31, margin + 2, 39.5, margin + 17, 48, 'F');
+
+  // Left face (Dark Slate + Gold stripe)
+  doc.setFillColor(30, 41, 59);
+  doc.triangle(margin + 2, 39.5, margin + 17, 48, margin + 17, 65, 'F');
+  doc.triangle(margin + 2, 39.5, margin + 2, 56.5, margin + 17, 65, 'F');
+  doc.setFillColor(252, 209, 22);
+  doc.triangle(margin + 2, 47.5, margin + 17, 56, margin + 17, 59, 'F');
+  doc.triangle(margin + 2, 47.5, margin + 2, 50.5, margin + 17, 59, 'F');
+
+  // Right face (Tanzanian Blue #00A3DD)
+  doc.setFillColor(0, 163, 221);
+  doc.triangle(margin + 32, 39.5, margin + 17, 48, margin + 17, 65, 'F');
+  doc.triangle(margin + 32, 39.5, margin + 32, 56.5, margin + 17, 65, 'F');
+
+  // Center node
+  doc.setFillColor(255, 255, 255);
+  doc.circle(margin + 17, 48, 2.8, 'F');
+
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.text(data.brandName.charAt(0).toUpperCase(), margin + 17, 54, { align: 'center' });
-
   doc.setFontSize(20);
   doc.text(data.brandName, margin + 44, 48);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(203, 213, 225);
-  doc.text(`${data.brandEmail}  •  ${data.brandPhone}`, margin + 44, 66);
+  const contactLine = data.brandPhone ? `${data.brandEmail}  •  ${data.brandPhone}` : data.brandEmail;
+  doc.text(contactLine, margin + 44, 66);
 
   // Invoice Title
   doc.setTextColor(255, 255, 255);
