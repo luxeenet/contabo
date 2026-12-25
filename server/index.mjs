@@ -814,6 +814,100 @@ export function createApp(customDbPath) {
     res.json({ status: 'success' });
   });
 
+  app.post('/api/admin/resellers/:id/manual-fund', requireAuth(db), requireRole('super_admin'), (req, res) => {
+    const resellerId = Number(req.params.id);
+    const reseller = db.prepare('SELECT * FROM resellers WHERE id = ?').get(resellerId);
+    if (!reseller) {
+      return res.status(404).json({ status: 'error', message: 'Reseller not found.' });
+    }
+
+    const amountTzs = Math.round(Number(req.body?.amountTzs ?? 250000));
+    const referenceNote = String(req.body?.referenceNote || 'Admin Verified Payment').trim();
+    if (amountTzs < 250000) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Minimum manual funding amount is TZS 250,000.',
+      });
+    }
+
+    const orderNumber = `RTZ-ADM-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+    const invoiceNumber = `INV-${orderNumber}`;
+    let issuedApiKey = null;
+
+    db.exec('BEGIN');
+    try {
+      const oRes = db.prepare(`
+        INSERT INTO orders (order_number, reseller_id, order_type, item_summary, item_meta_json, wholesale_cost_tzs, retail_amount_tzs, transaction_fee_tzs, reseller_profit_tzs, status)
+        VALUES (?, ?, 'wallet_topup', ?, ?, ?, ?, 0, 0, 'paid')
+      `).run(
+        orderNumber,
+        resellerId,
+        `Reseller Wallet Top-Up (${amountTzs.toLocaleString()} TZS)`,
+        JSON.stringify({ referenceNote, adminId: req.user.id }),
+        amountTzs,
+        amountTzs
+      );
+
+      const orderId = oRes.lastInsertRowid;
+
+      db.prepare(`
+        INSERT INTO invoices (invoice_number, order_id, reseller_id, amount_tzs, status, paid_at)
+        VALUES (?, ?, ?, ?, 'paid', datetime('now'))
+      `).run(invoiceNumber, orderId, resellerId, amountTzs);
+
+      db.prepare(`
+        INSERT INTO transactions (order_id, reseller_id, provider, provider_order_id, provider_trans_id, payment_method, phone_or_mask, amount_tzs, fee_tzs, status, idempotency_key, verified_at)
+        VALUES (?, ?, 'admin_manual', ?, ?, 'wallet', ?, ?, 0, 'SUCCESS', ?, datetime('now'))
+      `).run(
+        orderId,
+        resellerId,
+        orderNumber,
+        referenceNote,
+        reseller.support_phone,
+        amountTzs,
+        crypto.randomUUID()
+      );
+
+      db.prepare('UPDATE resellers SET wallet_balance_tzs = wallet_balance_tzs + ? WHERE id = ?').run(
+        amountTzs,
+        resellerId
+      );
+
+      if (!reseller.api_key_hash) {
+        const keyInfo = issueResellerApiKey(resellerId);
+        issuedApiKey = keyInfo.rawKey;
+      }
+
+      writeAuditLog(db, {
+        actorUserId: req.user.id,
+        resellerId,
+        action: 'admin.manual_fund',
+        targetType: 'order',
+        targetId: orderId,
+        details: { orderNumber, invoiceNumber, amountTzs, referenceNote },
+        ipAddress: req.ip,
+      });
+
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    const updated = db.prepare('SELECT * FROM resellers WHERE id = ?').get(resellerId);
+    res.status(201).json({
+      status: 'success',
+      data: {
+        orderNumber,
+        invoiceNumber,
+        amountTzs,
+        walletBalanceTzs: updated.wallet_balance_tzs,
+        apiKeyPrefix: updated.api_key_prefix,
+        issuedApiKey,
+      },
+    });
+  });
+
   // -------------------- STOREFRONT ORDER CREATION & VERIFIED PAYMENT --------------------
   app.post('/api/orders/checkout', paymentLimiter, async (req, res) => {
     const {

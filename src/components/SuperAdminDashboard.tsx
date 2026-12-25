@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { formatTzs } from '../i18n/translations';
 import { apiFetch } from '../utils/api';
+import { generateWhiteLabelInvoicePdf } from '../utils/generateInvoicePdf';
 
 export function SuperAdminDashboard() {
   const [data, setData] = useState<any>(null);
+  const [fundingResellerId, setFundingResellerId] = useState<number | null>(null);
+  const [fundResult, setFundResult] = useState<any>(null);
 
   const load = async () => {
     const res = await apiFetch<any>('/api/admin/overview');
@@ -34,6 +37,51 @@ export function SuperAdminDashboard() {
     load();
   };
 
+  const handleManualMarkPaid = async (reseller: any) => {
+    const rawAmount = prompt(
+      `Confirm manual payment amount in TZS for ${reseller.business_name} (min 250,000):`,
+      '250000'
+    );
+    if (!rawAmount) return;
+    const amountTzs = Number(rawAmount);
+    if (!Number.isFinite(amountTzs) || amountTzs < 250000) {
+      alert('Minimum amount is 250,000 TZS.');
+      return;
+    }
+
+    setFundingResellerId(reseller.id);
+    const res = await apiFetch<any>(`/api/admin/resellers/${reseller.id}/manual-fund`, {
+      method: 'POST',
+      body: JSON.stringify({ amountTzs, referenceNote: 'Admin Verified Payment' }),
+    });
+    setFundingResellerId(null);
+
+    if (!res.ok || !res.data?.data) {
+      alert(res.data?.message || 'Failed to mark payment.');
+      return;
+    }
+
+    const result = res.data.data;
+    setFundResult({ ...result, reseller });
+    generateWhiteLabelInvoicePdf({
+      invoiceNumber: result.invoiceNumber,
+      orderNumber: result.orderNumber,
+      issueDate: new Date().toLocaleDateString('en-TZ'),
+      status: 'paid',
+      brandName: 'Resellertz',
+      brandEmail: 'billing@resellertz.space',
+      brandPhone: '',
+      primaryHex: '#1EB53A',
+      customerName: `${reseller.business_name} (TIN: ${reseller.tra_tin || 'N/A'})`,
+      customerEmail: reseller.support_email,
+      customerPhone: reseller.support_phone,
+      itemSummary: `Reseller Wallet Top-Up (${formatTzs(result.amountTzs)})`,
+      amountTzs: result.amountTzs,
+      transactionRef: result.orderNumber,
+    });
+    load();
+  };
+
   if (!data) {
     return <div className="max-w-7xl mx-auto p-8 text-sm text-slate-500">Loading Super Admin console...</div>;
   }
@@ -46,6 +94,31 @@ export function SuperAdminDashboard() {
         <h1 className="text-2xl font-extrabold text-slate-900">Resellertz Super Admin Console</h1>
         <p className="text-xs text-slate-500">Centralized platform governance, provider configuration &amp; audit trail</p>
       </div>
+
+      {fundResult && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 text-xs text-emerald-900">
+            <div className="font-extrabold text-sm text-emerald-950">
+              Payment Recorded for {fundResult.reseller.business_name}: {formatTzs(fundResult.amountTzs)}
+            </div>
+            <div>
+              Invoice: <span className="font-mono font-bold">{fundResult.invoiceNumber}</span> • New Balance:{' '}
+              <strong>{formatTzs(fundResult.walletBalanceTzs)}</strong>
+            </div>
+            {fundResult.issuedApiKey && (
+              <div className="font-mono text-[11px] bg-white px-2.5 py-1 rounded border border-emerald-200 w-fit">
+                Issued API Key: {fundResult.issuedApiKey}
+              </div>
+            )}
+          </div>
+          <button
+            onClick={() => setFundResult(null)}
+            className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold cursor-pointer w-fit"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Totals */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
@@ -158,6 +231,13 @@ export function SuperAdminDashboard() {
                       Reject
                     </button>
                   )}
+                  <button
+                    onClick={() => handleManualMarkPaid(r)}
+                    disabled={fundingResellerId === r.id}
+                    className="px-2.5 py-1 rounded-lg bg-[#00A3DD] hover:bg-[#008ec2] text-white text-xs font-bold cursor-pointer"
+                  >
+                    {fundingResellerId === r.id ? 'Processing...' : 'Mark Paid (250k)'}
+                  </button>
                   <button
                     onClick={() => toggleReseller(r.id, r.status)}
                     className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold hover:bg-slate-100 cursor-pointer"

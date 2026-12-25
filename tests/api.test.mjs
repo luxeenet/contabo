@@ -116,12 +116,32 @@ test('Resellertz B2B onboarding: TRA KYC, 250k TZS minimum, hidden provider, ten
     });
     assert.equal(badWebhook.status, 401);
 
-    // 7. API key rotation is blocked until wallet is funded
+    // 8. API key rotation is blocked until wallet is funded
     const apiKeyAttempt = await fetch(`${srv.baseUrl}/api/reseller/api-key/rotate`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${tokenA}` },
     });
     assert.equal(apiKeyAttempt.status, 403);
+
+    // 9. Super Admin manually marks reseller paid 250,000 TZS -> paid invoice, wallet credit, API key
+    const manualFundRes = await fetch(`${srv.baseUrl}/api/admin/resellers/${resellerAId}/manual-fund`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ amountTzs: 250000, referenceNote: 'Verified Deposit' }),
+    });
+    assert.equal(manualFundRes.status, 201);
+    const manualFundJson = await manualFundRes.json();
+    assert.equal(manualFundJson.data.walletBalanceTzs, 250000);
+    assert.ok(manualFundJson.data.invoiceNumber.startsWith('INV-RTZ-ADM-'));
+    assert.ok(manualFundJson.data.issuedApiKey.startsWith('rtz_live_'));
+
+    // 10. Reseller now sees paid invoice and funded wallet
+    const ordersRes = await fetch(`${srv.baseUrl}/api/reseller/orders`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    const ordersJson = await ordersRes.json();
+    assert.equal(ordersJson.data.length, 1);
+    assert.equal(ordersJson.data[0].invoice_status, 'paid');
   } finally {
     srv.close();
   }
