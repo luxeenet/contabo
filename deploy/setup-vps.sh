@@ -35,7 +35,7 @@ if [[ -d "${APP_DIR}/.git" ]]; then
   git -C "${APP_DIR}" pull --ff-only
 else
   if [[ -z "${REPO_URL}" ]]; then
-    read -rp "Enter your GitHub repository URL (e.g. https://github.com/user/resellertz.git): " REPO_URL
+    read -rp "Enter your GitHub repository URL (e.g. https://github.com/user/resellertz.git): " REPO_URL </dev/tty
   fi
   rm -rf "${APP_DIR}"
   git clone "${REPO_URL}" "${APP_DIR}"
@@ -48,10 +48,10 @@ mkdir -p "${APP_DIR}/data/uploads/tra" /var/backups/resellertz
 
 if [[ ! -f "${APP_DIR}/.env" ]]; then
   if [[ -z "${SONICPESA_API_KEY}" ]]; then
-    read -rp "Enter SONICPESA_API_KEY (leave blank to configure later): " SONICPESA_API_KEY
+    read -rp "Enter SONICPESA_API_KEY (leave blank to configure later): " SONICPESA_API_KEY </dev/tty
   fi
   if [[ -z "${SONICPESA_API_SECRET}" ]]; then
-    read -rsp "Enter SONICPESA_API_SECRET (hidden, leave blank to configure later): " SONICPESA_API_SECRET
+    read -rsp "Enter SONICPESA_API_SECRET (hidden, leave blank to configure later): " SONICPESA_API_SECRET </dev/tty
     echo ""
   fi
 
@@ -146,7 +146,8 @@ EOF
 ln -sf "/etc/nginx/sites-available/${DOMAIN}" "/etc/nginx/sites-enabled/${DOMAIN}"
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
-systemctl reload nginx
+systemctl enable --now nginx
+systemctl restart nginx
 
 # Firewall
 ufw allow OpenSSH
