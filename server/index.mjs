@@ -687,10 +687,13 @@ export function createApp(customDbPath) {
 
     if (!gatewayResult.ok) {
       db.prepare("UPDATE orders SET status = 'failed' WHERE id = ?").run(orderId);
+      const safeMsg = String(
+        gatewayResult.message || gatewayResult.data?.message || 'Mobile Money prompt could not be initiated.'
+      ).replace(/sonicpesa/gi, 'payment gateway');
       return res.status(gatewayResult.statusCode || 502).json({
         status: 'error',
         code: gatewayResult.code || 'GATEWAY_ERROR',
-        message: gatewayResult.message || 'Mobile Money prompt could not be initiated.',
+        message: safeMsg,
       });
     }
 

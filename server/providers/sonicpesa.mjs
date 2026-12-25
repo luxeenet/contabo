@@ -94,7 +94,18 @@ export async function createSonicPesaOrder({
     body: JSON.stringify(payload),
   });
 
-  const data = await res.json();
+  const rawText = await res.text();
+  let data = {};
+  try {
+    data = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    data = { status: 'error', message: rawText.slice(0, 200) };
+  }
+
+  if (!res.ok || data.status !== 'success') {
+    console.error('[PaymentGateway] create_order failed:', res.status, JSON.stringify(data));
+  }
+
   return {
     ok: res.ok && data.status === 'success',
     statusCode: res.status,
