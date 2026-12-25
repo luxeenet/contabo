@@ -117,16 +117,18 @@ chown -R www-data:www-data "${APP_DIR}/data"
 systemctl daemon-reload
 systemctl enable --now resellertz-api
 
-echo "==> [7/7] Configuring Nginx & Let's Encrypt SSL for ${DOMAIN}..."
-# Stop Apache2 if pre-installed on the VPS image so port 80/443 are free for Nginx
-if systemctl is-active --quiet apache2 2>/dev/null; then
-  systemctl disable --now apache2
+echo "==> [7/7] Configuring Nginx for ${DOMAIN}..."
+# Auto-detect if port 80 is already used by an existing Docker reverse proxy
+NGINX_PORT="80"
+if ss -tulpn | grep -qE ':80\b'; then
+  echo "Port 80 is already in use (e.g. Docker reverse proxy). Configuring Resellertz Nginx on port 8080."
+  NGINX_PORT="8080"
 fi
 
 cat > "/etc/nginx/sites-available/${DOMAIN}" <<EOF
 server {
-    listen 80;
-    server_name ${DOMAIN} ${WWW_DOMAIN};
+    listen ${NGINX_PORT};
+    server_name ${DOMAIN} ${WWW_DOMAIN} _;
 
     root ${APP_DIR}/dist;
     index index.html;
@@ -152,8 +154,7 @@ ln -sf "/etc/nginx/sites-available/${DOMAIN}" "/etc/nginx/sites-enabled/${DOMAIN
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
 if ! systemctl enable --now nginx || ! systemctl restart nginx; then
-  echo "ERROR: Nginx failed to start. Port 80/443 listeners:"
-  ss -tulpn | grep -E ':80|:443' || true
+  echo "ERROR: Nginx failed to start."
   journalctl -xeu nginx.service -n 20 --no-pager || true
   exit 1
 fi
@@ -163,12 +164,20 @@ ufw allow OpenSSH
 ufw allow 'Nginx Full'
 ufw --force enable
 
-# Obtain / renew SSL certificate (non-blocking if DNS is not pointed yet)
-if certbot --nginx -d "${DOMAIN}" -d "${WWW_DOMAIN}" --non-interactive --agree-tos -m "${ADMIN_EMAIL}" --redirect; then
-  echo "SSL certificate installed for https://${DOMAIN}"
+# Obtain / renew SSL certificate only when Nginx owns port 80 directly
+if [[ "${NGINX_PORT}" == "80" ]]; then
+  if certbot --nginx -d "${DOMAIN}" -d "${WWW_DOMAIN}" --non-interactive --agree-tos -m "${ADMIN_EMAIL}" --redirect; then
+    echo "SSL certificate installed for https://${DOMAIN}"
+  else
+    echo "WARNING: Certbot could not issue SSL yet. Ensure DNS A records point to this VPS, then run:"
+    echo "  sudo certbot --nginx -d ${DOMAIN} -d ${WWW_DOMAIN}"
+  fi
 else
-  echo "WARNING: Certbot could not issue SSL yet. Ensure DNS A records for ${DOMAIN} and ${WWW_DOMAIN} point to this VPS IP, then run:"
-  echo "  sudo certbot --nginx -d ${DOMAIN} -d ${WWW_DOMAIN}"
+  echo "------------------------------------------------------------------"
+  echo "Nginx is listening on port 8080 behind your existing Docker proxy."
+  echo "Point your Docker reverse proxy for ${DOMAIN} (and www.${DOMAIN}) to:"
+  echo "  http://172.17.0.1:8080  (or http://host.docker.internal:8080)"
+  echo "------------------------------------------------------------------"
 fi
 
 echo "=================================================================="
