@@ -50,12 +50,6 @@ export function AuthModal({ isOpen, onClose, onAuthenticated }: AuthModalProps) 
     onClose();
   };
 
-  const fillDemo = (demoEmail: string, demoPass: string) => {
-    setMode('login');
-    setEmail(demoEmail);
-    setPassword(demoPass);
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
       <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
@@ -180,27 +174,6 @@ export function AuthModal({ isOpen, onClose, onAuthenticated }: AuthModalProps) 
               <span>{mode === 'login' ? 'Sign In' : 'Launch Reseller Business'}</span>
             </button>
           </form>
-
-          {/* Quick Demo Credentials */}
-          <div className="pt-3 border-t border-slate-100 text-xs text-slate-500 space-y-1.5">
-            <div className="font-semibold text-slate-700">Quick Access (Seeded Accounts):</div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => fillDemo('reseller@kilimanjarocloud.co.tz', 'Kilimanjaro123!')}
-                className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-semibold hover:bg-emerald-100 cursor-pointer"
-              >
-                Sample Reseller
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('admin@resellertz.co.tz', 'ResellertzAdmin!2026')}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold hover:bg-slate-200 cursor-pointer"
-              >
-                Super Admin
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>
